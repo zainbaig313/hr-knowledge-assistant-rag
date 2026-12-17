@@ -14,10 +14,10 @@ public sealed record LoginRequest(
     [Required] string Password);
 
 public sealed record RefreshTokenRequest(
-    [Required] string RefreshToken);
+    string? RefreshToken = null);
 
 public sealed record LogoutRequest(
-    [Required] string RefreshToken);
+    string? RefreshToken = null);
 
 public sealed record AuthResponse(
     string AccessToken,

@@ -100,7 +100,7 @@ public sealed class AuthService
         RefreshTokenRequest request,
         CancellationToken cancellationToken)
     {
-        string tokenHash = JwtTokenService.HashToken(request.RefreshToken);
+        string tokenHash = JwtTokenService.HashToken(request.RefreshToken!);
         var existingToken = await _db.RefreshTokens
             .Include(rt => rt.User)
             .ThenInclude(u => u.Company)

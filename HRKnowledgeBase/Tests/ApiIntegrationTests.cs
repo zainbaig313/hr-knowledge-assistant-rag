@@ -97,6 +97,19 @@ public sealed class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Pr
         var companyBUsers = await client.GetFromJsonAsync<List<EmployeeResponse>>("/api/users");
         Assert.NotNull(companyBUsers);
         Assert.DoesNotContain(companyBUsers!, u => u.Email == empEmail);
+
+        // 6. Verify HttpOnly refresh cookie is issued and works for /api/auth/refresh
+        Assert.True(regB.Headers.TryGetValues("Set-Cookie", out var setCookies));
+        var refreshCookie = setCookies.FirstOrDefault(c => c.StartsWith("hrkb_refresh_token=", StringComparison.OrdinalIgnoreCase));
+        Assert.NotNull(refreshCookie);
+        Assert.Contains("httponly", refreshCookie!, StringComparison.OrdinalIgnoreCase);
+
+        string cookiePair = refreshCookie!.Split(';')[0];
+        var refreshReq = new HttpRequestMessage(HttpMethod.Post, "/api/auth/refresh");
+        refreshReq.Headers.Add("Cookie", cookiePair);
+        refreshReq.Content = JsonContent.Create(new RefreshTokenRequest());
+        var refreshRes = await client.SendAsync(refreshReq);
+        Assert.Equal(HttpStatusCode.OK, refreshRes.StatusCode);
     }
 
     public void Dispose()

@@ -21,12 +21,19 @@ A production-oriented, multi-tenant HR Knowledge Management System **backend API
    ```powershell
    ollama pull all-minilm:l6-v2
    ```
-3. **Run tests & start the API**:
+3. **Run backend tests & start the API**:
    ```powershell
    dotnet test
    dotnet run
    ```
-   Swagger UI is available in Development at `/swagger`.
+   Swagger UI is available in Development at `/swagger` (`http://localhost:5105`).
+
+4. **Start the Next.js frontend** (`hr-knowledge-frontend/`):
+   ```powershell
+   cd hr-knowledge-frontend
+   npm run dev
+   ```
+   Open `http://localhost:3000`. The frontend stores the JWT access token in memory and uses the `HttpOnly` refresh cookie (`hrkb_refresh_token`) with `credentials: "include"`.
 
 ## Implemented Architecture
 

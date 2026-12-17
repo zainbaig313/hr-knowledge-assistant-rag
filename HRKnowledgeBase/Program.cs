@@ -85,16 +85,17 @@ public class Program
                     }));
         });
 
-        var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+        if (allowedOrigins is null || allowedOrigins.Length == 0)
+            allowedOrigins = ["http://localhost:3000", "https://localhost:3000"];
+
         builder.Services.AddCors(options =>
         {
             options.AddDefaultPolicy(policy =>
-            {
-                if (allowedOrigins.Length > 0)
-                    policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod();
-                else
-                    policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
-            });
+                policy.WithOrigins(allowedOrigins)
+                    .AllowAnyHeader()
+                    .AllowAnyMethod()
+                    .AllowCredentials());
         });
 
         // Tenant & HTTP context
