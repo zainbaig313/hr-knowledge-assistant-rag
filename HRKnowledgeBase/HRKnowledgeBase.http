@@ -1,0 +1,6 @@
+@HRKnowledgeBase_HostAddress = http://localhost:5105
+
+GET {{HRKnowledgeBase_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

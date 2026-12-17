@@ -1,0 +1,26 @@
+[
+  {
+    "id": "EVAL-01",
+    "question": "How many days of annual paid leave do full-time employees receive?",
+    "expectedDocumentName": "employee-handbook.pdf",
+    "expectedPage": 3,
+    "expectedKeywords": ["annual", "leave", "days"],
+    "expectNoAnswer": false
+  },
+  {
+    "id": "EVAL-02",
+    "question": "What is the reimbursement limit for home office equipment?",
+    "expectedDocumentName": "remote-work-policy.pdf",
+    "expectedPage": 2,
+    "expectedKeywords": ["reimbursement", "home office"],
+    "expectNoAnswer": false
+  },
+  {
+    "id": "EVAL-03",
+    "question": "What is the company's policy on cryptocurrency mining on corporate laptops?",
+    "expectedDocumentName": null,
+    "expectedPage": null,
+    "expectedKeywords": [],
+    "expectNoAnswer": true
+  }
+]
