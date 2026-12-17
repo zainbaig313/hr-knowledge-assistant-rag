@@ -1,0 +1,19 @@
+{
+  "model_profile": "balanced",
+  "commit_docs": true,
+  "search_gitignored": false,
+  "research": true,
+  "plan_checker": true,
+  "verifier": true,
+  "nyquist_validation": true,
+  "parallelization": true,
+  "workflow": {
+    "research_before_questions": false,
+    "compact_content": false,
+    "security_enforcement": true,
+    "code_review": true
+  },
+  "git": {
+    "branching_strategy": "none"
+  }
+}
