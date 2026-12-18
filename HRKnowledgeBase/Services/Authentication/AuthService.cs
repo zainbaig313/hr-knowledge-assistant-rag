@@ -82,18 +82,27 @@ public sealed class AuthService
             .FirstOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
 
         if (user is null || !user.IsActive || !user.Company.IsActive)
+        {
+            _logger.LogWarning("Login failed for email {Email}: account missing or inactive", normalizedEmail);
             throw new UnauthorizedAccessException("Invalid credentials.");
+        }
 
         var verifyResult = _passwordHasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
         if (verifyResult == PasswordVerificationResult.Failed)
+        {
+            _logger.LogWarning("Login failed for user {UserId} ({Email}): invalid password", user.Id, normalizedEmail);
             throw new UnauthorizedAccessException("Invalid credentials.");
+        }
 
         if (verifyResult == PasswordVerificationResult.SuccessRehashNeeded)
         {
             user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
         }
 
-        return await IssueTokensAsync(user, user.Company, cancellationToken);
+        var response = await IssueTokensAsync(user, user.Company, cancellationToken);
+        _logger.LogInformation("User logged in: UserId={UserId}, CompanyId={CompanyId}, Role={Role}",
+            user.Id, user.CompanyId, user.Role);
+        return response;
     }
 
     public async Task<AuthResponse> RefreshAsync(
@@ -107,11 +116,17 @@ public sealed class AuthService
             .FirstOrDefaultAsync(rt => rt.TokenHash == tokenHash, cancellationToken);
 
         if (existingToken is null || !existingToken.IsActive || !existingToken.User.IsActive || !existingToken.User.Company.IsActive)
+        {
+            _logger.LogWarning("Token refresh failed: invalid or expired refresh token");
             throw new UnauthorizedAccessException("Invalid or expired refresh token.");
+        }
 
         existingToken.RevokedAtUtc = DateTime.UtcNow;
 
-        return await IssueTokensAsync(existingToken.User, existingToken.User.Company, cancellationToken);
+        var response = await IssueTokensAsync(existingToken.User, existingToken.User.Company, cancellationToken);
+        _logger.LogInformation("Token refreshed for UserId={UserId}, CompanyId={CompanyId}",
+            existingToken.UserId, existingToken.User.CompanyId);
+        return response;
     }
 
     public async Task LogoutAsync(string refreshToken, Guid userId, CancellationToken cancellationToken)
@@ -124,6 +139,7 @@ public sealed class AuthService
         {
             token.RevokedAtUtc = DateTime.UtcNow;
             await _db.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("User logged out and refresh token revoked: UserId={UserId}", userId);
         }
     }
 

@@ -56,6 +56,14 @@ public sealed class OpenRouterClient
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ApiKey);
 
+        _logger.LogInformation(
+            "Sending chat completion request to OpenRouter: Model={Model}, Temperature={Temp}, MaxTokens={MaxTokens}, MessageCount={Count}",
+            _options.Model, _options.Temperature, _options.MaxTokens, messages.Count);
+        foreach (var msg in messages)
+        {
+            _logger.LogInformation("  [LLM Prompt:{Role}] {Content}", msg.Role, msg.Content);
+        }
+
         HttpResponseMessage response;
         try
         {
@@ -79,6 +87,8 @@ public sealed class OpenRouterClient
         string? content = result?.Choices?.FirstOrDefault()?.Message?.Content?.Trim();
         if (string.IsNullOrWhiteSpace(content))
             throw new InvalidOperationException("OpenRouter returned an empty response.");
+
+        _logger.LogInformation("OpenRouter response received (Model={Model}): {Content}", _options.Model, content);
 
         return content;
     }

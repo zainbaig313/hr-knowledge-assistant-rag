@@ -46,7 +46,16 @@ public sealed class HybridRetriever
         int topK = topKOverride ?? _options.TopK;
         int candidateLimit = Math.Max(topK * 3, 15);
 
+        _logger.LogInformation(
+            "Retrieval started: CompanyId={CompanyId}, Query=\"{Query}\", TopK={TopK}, MinSimilarity={MinSimilarity}",
+            companyId, query, topK, _options.MinSimilarityThreshold);
+
         float[] queryEmbedding = await _embeddingService.GenerateQueryEmbeddingAsync(query, cancellationToken);
+        _logger.LogInformation(
+            "Query embedding generated: CompanyId={CompanyId}, Dimension={Dimension}, Preview=[{Preview}]",
+            companyId,
+            queryEmbedding.Length,
+            string.Join(", ", queryEmbedding.Take(5).Select(v => v.ToString("F4"))));
 
         var vectorResults = await _store.SearchVectorAsync(
             companyId,
@@ -61,6 +70,24 @@ public sealed class HybridRetriever
             candidateLimit,
             cancellationToken);
 
+        _logger.LogInformation(
+            "Retrieval candidates: CompanyId={CompanyId}, VectorMatches={VectorCount}, FtsMatches={FtsCount}",
+            companyId, vectorResults.Count, ftsResults.Count);
+
+        foreach (var v in vectorResults.Take(5))
+        {
+            _logger.LogInformation(
+                "  [Vector] ChunkId={ChunkId}, File={File}, Pages={PStart}-{PEnd}, Cosine={Score:F4}",
+                v.ChunkId, v.DocumentName, v.PageNumberStart, v.PageNumberEnd, v.SimilarityScore);
+        }
+
+        foreach (var f in ftsResults.Take(5))
+        {
+            _logger.LogInformation(
+                "  [FTS5]   ChunkId={ChunkId}, File={File}, Pages={PStart}-{PEnd}, BM25={Score:F4}",
+                f.ChunkId, f.DocumentName, f.PageNumberStart, f.PageNumberEnd, f.Bm25Rank);
+        }
+
         // Require at least one semantic match above threshold or an FTS match
         if (vectorResults.Count == 0 && ftsResults.Count == 0)
         {
@@ -70,8 +97,17 @@ public sealed class HybridRetriever
 
         var fused = FuseWithRrf(vectorResults, ftsResults, _options.RrfK, topK);
         _logger.LogInformation(
-            "Hybrid retrieval for company {CompanyId}: vector={VecCount}, fts={FtsCount}, fused={FusedCount}",
-            companyId, vectorResults.Count, ftsResults.Count, fused.Count);
+            "Hybrid retrieval RRF fused result: CompanyId={CompanyId}, FinalCount={FusedCount}",
+            companyId, fused.Count);
+
+        foreach (var r in fused)
+        {
+            string preview = r.Content.Length <= 180 ? r.Content : r.Content[..180] + "...";
+            _logger.LogInformation(
+                "  [RRF #{Rank}] ChunkId={ChunkId}, File={File}, Pages={PStart}-{PEnd}, RrfScore={Rrf:F5}, Cosine={Sim}, Preview=\"{Preview}\"",
+                r.Rank, r.ChunkId, r.DocumentName, r.PageNumberStart, r.PageNumberEnd, r.RrfScore,
+                r.VectorSimilarity?.ToString("F4") ?? "n/a", preview.Replace('\n', ' '));
+        }
 
         return fused;
     }

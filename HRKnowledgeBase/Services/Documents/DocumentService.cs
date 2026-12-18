@@ -18,19 +18,22 @@ public sealed class DocumentService
     private readonly LocalPdfStorageService _storage;
     private readonly SqliteVectorAndFtsStore _vectorAndFtsStore;
     private readonly IBackgroundJobClient _backgroundJobs;
+    private readonly ILogger<DocumentService> _logger;
 
     public DocumentService(
         ApplicationDbContext db,
         PdfFileValidator validator,
         LocalPdfStorageService storage,
         SqliteVectorAndFtsStore vectorAndFtsStore,
-        IBackgroundJobClient backgroundJobs)
+        IBackgroundJobClient backgroundJobs,
+        ILogger<DocumentService> logger)
     {
         _db = db;
         _validator = validator;
         _storage = storage;
         _vectorAndFtsStore = vectorAndFtsStore;
         _backgroundJobs = backgroundJobs;
+        _logger = logger;
     }
 
     public async Task<DocumentUploadResponse> UploadAsync(
@@ -64,6 +67,10 @@ public sealed class DocumentService
 
         _db.Documents.Add(document);
         await _db.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation(
+            "PDF uploaded: DocumentId={DocumentId}, CompanyId={CompanyId}, UserId={UserId}, FileName={FileName}, SizeBytes={SizeBytes}, Sha256Prefix={ShaPrefix}",
+            document.Id, companyId, userId, safeOriginalName, file.Length, sha256[..12]);
 
         _backgroundJobs.Enqueue<PdfIngestionJob>(job =>
             job.ProcessDocumentAsync(document.Id, companyId, CancellationToken.None));

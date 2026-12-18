@@ -57,14 +57,25 @@ public sealed class PdfIngestionJob
 
         try
         {
+            _logger.LogInformation(
+                "PDF ingestion started: DocumentId={DocumentId}, CompanyId={CompanyId}, FileName={FileName}",
+                document.Id, document.CompanyId, document.OriginalFileName);
+
             var extraction = _extractor.Extract(document.StoragePath);
             document.PageCount = extraction.TotalPages;
             document.WarningsJson = extraction.Warnings.Count > 0
                 ? JsonSerializer.Serialize(extraction.Warnings)
                 : null;
 
+            _logger.LogInformation(
+                "PDF extraction finished: DocumentId={DocumentId}, TotalPages={TotalPages}, ExtractedPages={ExtractedPages}, Warnings={WarningCount}, Outcome={Outcome}",
+                document.Id, extraction.TotalPages, extraction.Pages.Count, extraction.Warnings.Count, extraction.OutcomeStatus);
+
             if (extraction.OutcomeStatus != DocumentStatus.Processed)
             {
+                _logger.LogWarning(
+                    "PDF ingestion stopped: DocumentId={DocumentId}, Status={Status}, Reason={Reason}",
+                    document.Id, extraction.OutcomeStatus, extraction.Message);
                 document.Status = extraction.OutcomeStatus;
                 document.StatusMessage = extraction.Message;
                 document.ProcessedAtUtc = DateTime.UtcNow;
@@ -73,6 +84,13 @@ public sealed class PdfIngestionJob
             }
 
             var chunks = _chunker.ChunkPages(extraction.Pages);
+            _logger.LogInformation(
+                "PDF chunking finished: DocumentId={DocumentId}, FileName={FileName}, ChunkCount={ChunkCount}, AvgChunkChars={AvgChars}",
+                document.Id,
+                document.OriginalFileName,
+                chunks.Count,
+                chunks.Count > 0 ? (int)chunks.Average(c => c.Content.Length) : 0);
+
             if (chunks.Count == 0)
             {
                 document.Status = DocumentStatus.Rejected;
@@ -110,7 +128,9 @@ public sealed class PdfIngestionJob
             document.ProcessedAtUtc = DateTime.UtcNow;
             await _db.SaveChangesAsync(cancellationToken);
 
-            _logger.LogInformation("Document {DocumentId} processed: {ChunkCount} chunks.", documentId, entities.Count);
+            _logger.LogInformation(
+                "PDF ingestion complete: DocumentId={DocumentId}, ChunkCount={ChunkCount}, EmbeddingDim={EmbeddingDim}",
+                document.Id, entities.Count, embeddings[0].Length);
         }
         catch (Exception ex)
         {

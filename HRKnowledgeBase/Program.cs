@@ -4,6 +4,7 @@ using Hangfire;
 using Hangfire.Storage.SQLite;
 using HRKnowledgeBase.Authorization;
 using HRKnowledgeBase.Data;
+using HRKnowledgeBase.Logging;
 using HRKnowledgeBase.Middleware;
 using HRKnowledgeBase.Models.Entities;
 using HRKnowledgeBase.Models.Enums;
@@ -31,6 +32,10 @@ public class Program
     public static async Task Main(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args);
+
+        // Write structured logs to Logs/hrkb-YYYY-MM-DD.log as well as console
+        var logDirectory = Path.Combine(builder.Environment.ContentRootPath, "Logs");
+        builder.Logging.AddProvider(new FileLoggerProvider(logDirectory, LogLevel.Information));
 
         // Strongly-typed Options
         builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));

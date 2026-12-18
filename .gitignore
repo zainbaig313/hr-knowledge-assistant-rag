@@ -6,3 +6,6 @@ obj/
 *.user
 .vs/
 Storage/Uploads/
+Logs/
+.agents/
+.planning/

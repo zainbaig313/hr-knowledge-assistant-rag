@@ -28,15 +28,18 @@ public sealed class RagChatService
     private readonly ApplicationDbContext _db;
     private readonly HybridRetriever _retriever;
     private readonly OpenRouterClient _openRouterClient;
+    private readonly ILogger<RagChatService> _logger;
 
     public RagChatService(
         ApplicationDbContext db,
         HybridRetriever retriever,
-        OpenRouterClient openRouterClient)
+        OpenRouterClient openRouterClient,
+        ILogger<RagChatService> logger)
     {
         _db = db;
         _retriever = retriever;
         _openRouterClient = openRouterClient;
+        _logger = logger;
     }
 
     public async Task<AskQuestionResponse> AskAsync(
@@ -80,6 +83,10 @@ public sealed class RagChatService
         };
         _db.Messages.Add(userMessage);
 
+        _logger.LogInformation(
+            "RAG Ask started: CompanyId={CompanyId}, UserId={UserId}, ConversationId={ConversationId}, Question=\"{Question}\"",
+            companyId, userId, conversation.Id, question);
+
         var retrievedChunks = await _retriever.RetrieveAsync(companyId, question, cancellationToken: cancellationToken);
 
         string answer;
@@ -90,6 +97,9 @@ public sealed class RagChatService
         {
             answer = InsufficientContextMessage;
             hasContext = false;
+            _logger.LogInformation(
+                "RAG short-circuited (no retrieved chunks): ConversationId={ConversationId}",
+                conversation.Id);
         }
         else
         {
@@ -119,6 +129,10 @@ public sealed class RagChatService
                     });
                 }
             }
+
+            _logger.LogInformation(
+                "RAG Ask completed: ConversationId={ConversationId}, HasSufficientContext={HasContext}, VerifiedCitations={CitationCount}, Answer=\"{Answer}\"",
+                conversation.Id, hasContext, citations.Count, answer);
         }
 
         var assistantMessage = new Message
